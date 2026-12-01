@@ -4,7 +4,6 @@
 #11/30/2026
 #######################################################
 
-
 ####### DATA SET ########
 
 library(tidyverse)
@@ -44,4 +43,5 @@ table(kc$sex, kc$event) #count of censoring (0) and deaths (1) by sex
 
 
 ####### Final Model ########
+
 
