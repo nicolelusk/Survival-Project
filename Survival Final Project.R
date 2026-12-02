@@ -93,3 +93,85 @@ legend("topright", legend = levels(kc$stage),
 ####### Final Model ########
 #JESS TO DO : TEST PH ASSUMPTION 
 # SENSITIVITY ANALYSIS
+
+# Test Proportional Hazards of all predictors
+## this is done using scaled schoenfeld residuals
+zph.fit <- cox.zph(base.model, transform = "km", terms=TRUE, singledf=FALSE, global=TRUE)
+zph.fit
+par(mfrow=c(2,2))
+plot(zph.fit)
+
+## note proportional hazards holds for age and sex (p=0.27 and 0.85 respectively), but not for stage (p < 0.0001) -> consider stratification by stage
+
+
+# Need to filter kc to remove 3 rows with missing stage values to make residual plotting easier 
+kc.cc <- kc %>%
+  drop_na(stage)
+
+# redo complete case model
+base.model <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stage, data = kc.cc)
+summary(base.model)
+
+# Check Functional Form of Continuous Predictors (Age)
+## this is done using martingale residuals
+base.model.noage <- coxph(formula = Surv(time_days, event) ~ sex + stage, data = kc.cc)
+mar.age <- resid(base.model.noage, type = "martingale")
+# need to not consider the 3 NA stage rows for the age_years so that x and y are equal 
+plot(kc.cc$age_years, mar.age, xlab = "Age(years)", ylab = "Martingale Residual")
+lines(lowess(kc.cc$age_years, mar.age, iter=0), lty=2)
+
+## this looks close to horizontal, so we'll keep the functional form as linear (this visually confirms what we had from the fractional polynomial model above, where no FPs were significant)
+
+
+# Identify Influential Subjects
+score.r <- resid(base.model, type = "dfbetas")
+par(mfrow = c(2,3))
+plot(kc.cc$age_years, score.r[,1], xlab="Age", ylab="Influence for Age")
+boxplot(score.r[,2] ~ kc.cc$sex, xlab="Sex", ylab="Influence for Sex")
+plot(kc.cc$stage, score.r[,3], xlab="Stage(II)", ylab="Influence for Stage II coefficient")
+plot(kc.cc$stage, score.r[,4], xlab="Stage(III)", ylab="Influence for Stage III coefficient")
+plot(kc.cc$stage, score.r[,5], xlab="Stage(IV)", ylab="Influence for Stage IV coefficient")
+
+# note no particularly influential observations, nothing to warrant further investigation
+
+
+# Overall Model Fit Assessment
+## done using cox-snell residuals
+coxsnell.r <- kc.cc$event - resid(base.model, type = "martingale")
+fitres <- survfit(Surv(coxsnell.r, kc.cc$event) ~ 1)
+plot(fitres$time, -log(fitres$surv), type="s", xlab="Cox-Snell Residuals", ylab="Estimated Cumulative Hazard Function")
+abline(0, 1, col = "red", lty = 2)
+
+# the plot seems to follow the reference line relatively closely, until the end/some residual outliers
+
+
+# Stratify Model by Stage
+base.model.strata <- coxph(formula = Surv(time_days, event) ~ age_years + sex + strata(stage), data = kc.cc)
+summary(base.model.strata)
+## this works but there is no coefficient for stage -> and this is of primary importance so we don't wanna just account for it as a stratification thing
+
+# So next step is to add a time-varying term for stage and time
+
+#these cox.zph justify why we need stage as a time-varying covariate
+zph.fit.t <- cox.zph(base.model, transform = "identity")
+zph.fit.t
+
+zph.fit.log <- cox.zph(base.model, transform = function(x){log(x)})
+zph.fit.log
+
+#fit the time-varying stage model -> used coxph() function documentation to find tt() shortcut for stage, we will use identity transformation first
+# first need dummy vars for stage
+kc.cc <- kc.cc %>%
+  mutate(stageII = as.numeric(stage == "II"), 
+        stageIII = as.numeric(stage == "III"),
+        stageIV = as.numeric(stage == "IV"))
+# fit model, and change time to be in years to make coefficients more interpretable
+base.model.tv <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stageII + stageIII + stageIV + tt(stageII) + tt(stageIII) + tt(stageIV), data = kc.cc, tt = function(x, t, ...) x * (t/365.25))
+summary(base.model.tv)
+
+# need to check this
+
+
+# Maybe see if sex is a potential confounder
+
+
