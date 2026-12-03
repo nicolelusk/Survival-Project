@@ -10,6 +10,8 @@ library(dplyr)
 library(tableone)    
 library(ggplot2)
 library(mfp)
+library(gtsummary)
+
 
 data <- here("Kidney_Cancer_TCGA.csv") #put this dataset in the same folder as the project and then will work for all 
 kc <- read.csv(data)
@@ -53,6 +55,9 @@ base.model <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stage, 
 summary(base.model)
 #everything significant except for sex, I think we should leave in the model bc its always of clinical importance
 
+model.red <- coxph(formula = Surv(time_days, event) ~ age_years + stage, data = kc)
+summary(model.red)
+
 #fractional polynomial 
 mfp.model <- mfp(Surv(time_days, event) ~ sex + stage + fp(age_years, df = 4, select=.5),  
                  family = 'cox',data = kc)
@@ -71,6 +76,11 @@ summary(age.stage.interact)
 #stick with base.model
 
 
+base.model %>%
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_p(t = 0.05) %>%
+  bold_labels()
+
 #graph of COX PH model 
 new <- data.frame(
   stage = levels(kc$stage),                # I, II, III, IV (check the order/labels)
@@ -80,12 +90,13 @@ new <- data.frame(
 
 sf <- survfit(base.model, newdata = new)
 
+dev.off()
 plot(sf, col = c("red", "blue", "darkgreen", "purple"), lwd = 2,
      conf.int = FALSE,
      xlab = "Recurrence Time (days)",
      ylab = "Survival Probability")
 title(main = "Survival Estimates from Cox Model by Stage")
-legend("topright", legend = levels(kc$stage),
+legend("bottomleft", legend = levels(kc$stage),
        col = c("red", "blue", "darkgreen", "purple"), lwd = 2,
        title = "Stage")
 
