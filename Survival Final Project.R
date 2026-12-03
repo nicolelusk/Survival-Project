@@ -51,26 +51,26 @@ table(kc$sex, kc$event) #count of censoring (0) and deaths (1) by sex
 #Proportional Hazards Assumption
 
 
-base.model <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stage, data = kc)
+base.model <- coxph(formula = Surv(time_days/365.25, event) ~ age_years + sex + stage, data = kc)
 summary(base.model)
 #everything significant except for sex, I think we should leave in the model bc its always of clinical importance
 
-model.red <- coxph(formula = Surv(time_days, event) ~ age_years + stage, data = kc)
+model.red <- coxph(formula = Surv(time_days/365.25, event) ~ age_years + stage, data = kc)
 summary(model.red)
 
 #fractional polynomial 
-mfp.model <- mfp(Surv(time_days, event) ~ sex + stage + fp(age_years, df = 4, select=.5),  
+mfp.model <- mfp(Surv(time_days/365.25, event) ~ sex + stage + fp(age_years, df = 4, select=.5),  
                  family = 'cox',data = kc)
 
 mfp.model
 
 #single linear model and final model have the save deviance, the linear age term is best and we will continue with the original model 
 
-sex.stage.interact <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stage + sex*stage, data = kc)
+sex.stage.interact <- coxph(formula = Surv(time_days/365.25, event) ~ age_years + sex + stage + sex*stage, data = kc)
 summary(sex.stage.interact)
 #interaction not significant
 
-age.stage.interact <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stage + age_years*stage, data = kc)
+age.stage.interact <- coxph(formula = Surv(time_days/365.25, event) ~ age_years + sex + stage + age_years*stage, data = kc)
 summary(age.stage.interact)
 #interaction not significant 
 #stick with base.model
@@ -93,7 +93,7 @@ sf <- survfit(base.model, newdata = new)
 dev.off()
 plot(sf, col = c("red", "blue", "darkgreen", "purple"), lwd = 2,
      conf.int = FALSE,
-     xlab = "Recurrence Time (days)",
+     xlab = "Recurrence Time (years)",
      ylab = "Survival Probability")
 title(main = "Survival Estimates from Cox Model by Stage")
 legend("bottomleft", legend = levels(kc$stage),
