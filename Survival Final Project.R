@@ -127,7 +127,7 @@ summary(base.model)
 ## this is done using martingale residuals
 base.model.noage <- coxph(formula = Surv(time_days, event) ~ sex + stage, data = kc.cc)
 mar.age <- resid(base.model.noage, type = "martingale")
-# need to not consider the 3 NA stage rows for the age_years so that x and y are equal 
+
 plot(kc.cc$age_years, mar.age, xlab = "Age(years)", ylab = "Martingale Residual")
 lines(lowess(kc.cc$age_years, mar.age, iter=0), lty=2)
 
@@ -180,9 +180,12 @@ kc.cc <- kc.cc %>%
 base.model.tv <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stageII + stageIII + stageIV + tt(stageII) + tt(stageIII) + tt(stageIV), data = kc.cc, tt = function(x, t, ...) x * (t/365.25))
 summary(base.model.tv)
 
-# need to check this
+# repeat this, but with time log transformation, not linear/identity
+base.model.tv.log <- coxph(formula = Surv(time_days, event) ~ age_years + sex + stageII + stageIII + stageIV + tt(stageII) + tt(stageIII) + tt(stageIV), data = kc.cc, tt = function(x, t, ...) x * log(t/365.25))
+summary(base.model.tv.log)
 
-
-# Maybe see if sex is a potential confounder
+# compare a model metric (AIC) to see how identity and log compare
+AIC(base.model.tv, base.model.tv.log)
+## identity is better, stick with that
 
 
